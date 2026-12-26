@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#3a1a12">
+<title>Coffee Shop</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 28'%3E%3Crect width='34' height='28' rx='6' fill='%23bba4f4'/%3E%3Cpath d='M10 8H8a3 3 0 0 0-3 3v2a3 3 0 0 0 3 3h2M7 24h23' fill='none' stroke='%233a1a12' stroke-width='2.5' stroke-linecap='round'/%3E%3Cpath d='M10 4h19v11a5 5 0 0 1-5 5H15a5 5 0 0 1-5-5z' fill='%23f0994a' stroke='%233a1a12' stroke-width='2.5'/%3E%3Cpath d='M11 12h17v3a4 4 0 0 1-4 4H15a4 4 0 0 1-4-4z' fill='%234a2418'/%3E%3C/svg%3E">
+<link rel="preload" href="/fonts/bagel-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/onest-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+
+<aside class="counter">
+  <p class="wordmark">Coffee Shop</p>
+
+  <form id="sale">
+    <h2 id="form-title">Add a sale</h2>
+
+    <div class="order" id="order" hidden>
+      <fieldset>
+        <legend>Coffee</legend>
+        <div class="choices" id="choices"></div>
+      </fieldset>
+
+      <div class="cups" role="group" aria-labelledby="cups-label">
+        <p id="cups-label">Cups sold</p>
+        <button type="button" id="fewer" aria-label="One cup less">−1</button>
+        <output id="count">1</output>
+        <button type="button" id="more" aria-label="One cup more">+1</button>
+      </div>
+
+      <p class="preview" id="preview"></p>
+      <button class="save" id="save" type="submit">Save sale</button>
+      <p class="error" id="form-error" role="alert"></p>
+    </div>
+
+    <div class="no-coffees" id="no-coffees" hidden>
+      <p>Set up your coffees and their prices first. Then you can pick them here.</p>
+      <a class="save" href="#settings">Open settings</a>
+    </div>
+  </form>
+</aside>
+
+<main class="report">
+  <nav class="days" aria-label="Report">
+    <a class="tab" id="tab-today" href="#">Today</a>
+    <a class="tab" id="tab-all" href="#all">All days</a>
+    <a class="tab" id="tab-settings" href="#settings">Settings</a>
+    <div class="picker">
+      <button type="button" id="previous" aria-label="Previous day"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button>
+      <input type="date" id="date" aria-label="Choose a day">
+      <button type="button" id="next" aria-label="Next day"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
+    </div>
+  </nav>
+
+  <div id="report-view">
+    <section class="hero">
+      <div class="cup" id="cup" data-state="empty">
+        <svg viewBox="22 8 332 254" role="img" aria-labelledby="cup-title">
+          <title id="cup-title">Empty cup</title>
+          <clipPath id="inside"><path d="M95 -34H297V166a38 38 0 0 1-38 38H133a38 38 0 0 1-38-38z"/></clipPath>
+          <path class="saucer" d="M44 232H348c0 15-22 26-50 26H94c-28 0-50-11-50-26z"/>
+          <path class="foot" d="M146 212h100v20H146z"/>
+          <path class="handle-edge" d="M84 58H68a32 32 0 0 0-32 32v22a32 32 0 0 0 32 32h16"/>
+          <path class="handle" d="M84 58H68a32 32 0 0 0-32 32v22a32 32 0 0 0 32 32h16"/>
+          <path class="glass" d="M84 14H308V166a49 49 0 0 1-49 49H133a49 49 0 0 1-49-49z"/>
+          <g clip-path="url(#inside)">
+            <rect class="stream" x="189" y="-34" width="14" height="238" rx="7"/>
+            <g class="level">
+              <rect class="crema" x="95" y="35" width="202" height="20" rx="5"/>
+              <rect class="profit" x="95" y="44" width="202" height="160"/>
+              <g class="cost"><rect x="95" y="44" width="202" height="160"/><rect class="gap" x="95" y="42" width="202" height="2"/></g>
+            </g>
+          </g>
+          <g class="spill">
+            <path d="M306 10c13 0 18 7 18 17v40a7 7 0 0 1-14 0V20z"/>
+            <path d="M252 231c0-7 14-10 38-10s40 3 40 10z"/>
+          </g>
+        </svg>
+        <p class="layer" id="profit-label"><span>Profit</span> <b></b></p>
+        <p class="layer" id="cost-label"><span>Cost</span> <b></b></p>
+      </div>
+      <div class="words" aria-live="polite">
+        <h1 id="headline"></h1>
+        <p id="summary"></p>
+      </div>
+    </section>
+
+    <section class="breakdown" id="breakdown" hidden>
+      <div class="scroll">
+        <table>
+          <thead><tr><th scope="col" id="first-column"></th><th scope="col">Cups</th><th scope="col">Sales</th><th scope="col">Cost</th><th scope="col">Profit</th></tr></thead>
+          <tbody id="rows"></tbody>
+          <tfoot id="total"></tfoot>
+        </table>
+      </div>
+    </section>
+
+    <section class="entries" id="entries-section" hidden>
+      <h2>Saved sales</h2>
+      <ul id="entries"></ul>
+    </section>
+  </div>
+
+  <section class="settings" id="settings-view" hidden>
+    <h1>Coffee prices</h1>
+    <p class="intro" id="settings-intro"></p>
+    <ul class="prices" id="prices" aria-label="Coffee prices"></ul>
+
+    <form class="new-coffee" id="new-coffee" novalidate>
+      <h2>Add a coffee</h2>
+      <div class="field">
+        <label for="new-name">Coffee</label>
+        <input id="new-name" maxlength="60" autocomplete="off" aria-describedby="new-name-error">
+        <p class="error" id="new-name-error"></p>
+      </div>
+      <div class="field">
+        <label for="new-cost">Cost per cup</label>
+        <input id="new-cost" inputmode="decimal" autocomplete="off" aria-describedby="new-cost-error">
+        <p class="error" id="new-cost-error"></p>
+      </div>
+      <div class="field">
+        <label for="new-price">Price per cup</label>
+        <input id="new-price" inputmode="decimal" autocomplete="off" aria-describedby="new-price-error">
+        <p class="error" id="new-price-error"></p>
+      </div>
+      <button type="submit">Add coffee</button>
+    </form>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status"></div>
+
+</body>
+</html>
