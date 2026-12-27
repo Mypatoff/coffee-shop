@@ -1,3 +1,4 @@
+mod expenses;
 mod menu;
 mod report;
 mod sales;
@@ -10,6 +11,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
 use chrono::{Local, NaiveDate};
+use expenses::{Expense, Expenses, NewExpense};
 use menu::{Coffee, Menu};
 use report::Report;
 use sales::{NewSale, Sale, Store};
@@ -23,6 +25,7 @@ const DEFAULT_PORT: u16 = 7878;
 struct Shop {
     store: Store,
     menu: Menu,
+    expenses: Expenses,
 }
 
 type Shared = Arc<Mutex<Shop>>;
@@ -47,11 +50,14 @@ async fn run() -> Result<(), String> {
     };
     let path = sales::default_path();
     let menu_path = path.with_extension("prices.csv");
+    let spent_path = path.with_extension("spent.csv");
     let shop = Shop {
         store: Store::open(path.clone())
             .map_err(|e| format!("Can't read your sales in {}: {e}", path.display()))?,
         menu: Menu::open(menu_path.clone())
             .map_err(|e| format!("Can't read your prices in {}: {e}", menu_path.display()))?,
+        expenses: Expenses::open(spent_path.clone())
+            .map_err(|e| format!("Can't read what you spent in {}: {e}", spent_path.display()))?,
     };
 
     // 127.0.0.1 only: other computers can't reach this.
@@ -112,6 +118,8 @@ fn app(shop: Shop) -> Router {
         .route("/api/coffees", put(set_coffee).delete(remove_coffee))
         .route("/api/sales", post(add_sale))
         .route("/api/sales/{id}", delete(remove_sale))
+        .route("/api/expenses", post(add_expense))
+        .route("/api/expenses/{id}", delete(remove_expense))
         .layer(middleware::from_fn(only_local_names))
         .with_state(Arc::new(Mutex::new(shop)))
 }
@@ -139,6 +147,8 @@ struct Page {
     /// The single sales behind the report. Empty when showing all days.
     entries: Vec<Sale>,
     coffees: Vec<Coffee>,
+    /// Everything ever spent, for the settings page.
+    expenses: Vec<Expense>,
 }
 
 #[derive(Deserialize)]
@@ -152,7 +162,7 @@ async fn day(State(shop): State<Shared>, Query(query): Query<DayQuery>) -> Json<
     let date = query.date.unwrap_or(today);
     Json(Page {
         today,
-        report: report::day(shop.store.sales(), date),
+        report: report::day(shop.store.sales(), shop.expenses.all(), date),
         entries: shop
             .store
             .sales()
@@ -161,6 +171,7 @@ async fn day(State(shop): State<Shared>, Query(query): Query<DayQuery>) -> Json<
             .cloned()
             .collect(),
         coffees: shop.menu.coffees(shop.store.sales()),
+        expenses: shop.expenses.all().to_vec(),
     })
 }
 
@@ -168,9 +179,10 @@ async fn all_days(State(shop): State<Shared>) -> Json<Page> {
     let shop = lock(&shop);
     Json(Page {
         today: today(),
-        report: report::all_days(shop.store.sales()),
+        report: report::all_days(shop.store.sales(), shop.expenses.all()),
         entries: Vec::new(),
         coffees: shop.menu.coffees(shop.store.sales()),
+        expenses: shop.expenses.all().to_vec(),
     })
 }
 
@@ -196,6 +208,28 @@ async fn remove_sale(
         Ok(StatusCode::NO_CONTENT)
     } else {
         let message = "That sale is already gone.".to_string();
+        Err(Problem(StatusCode::NOT_FOUND, message))
+    }
+}
+
+async fn add_expense(
+    State(shop): State<Shared>,
+    Json(expense): Json<NewExpense>,
+) -> Result<(StatusCode, Json<Expense>), Problem> {
+    let today = today();
+    let expense = expense.check(today).map_err(Problem::invalid)?;
+    let saved = lock(&shop).expenses.add(expense, today)?;
+    Ok((StatusCode::CREATED, Json(saved)))
+}
+
+async fn remove_expense(
+    State(shop): State<Shared>,
+    Path(id): Path<u64>,
+) -> Result<StatusCode, Problem> {
+    if lock(&shop).expenses.remove(id)? {
+        Ok(StatusCode::NO_CONTENT)
+    } else {
+        let message = "That one is already gone.".to_string();
         Err(Problem(StatusCode::NOT_FOUND, message))
     }
 }

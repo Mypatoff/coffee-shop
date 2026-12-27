@@ -91,8 +91,8 @@
 
     <section class="breakdown" id="breakdown" hidden>
       <div class="scroll">
-        <table>
-          <thead><tr><th scope="col" id="first-column"></th><th scope="col">Cups</th><th scope="col">Sales</th><th scope="col">Cost</th><th scope="col">Profit</th></tr></thead>
+        <table id="table">
+          <thead id="columns"></thead>
           <tbody id="rows"></tbody>
           <tfoot id="total"></tfoot>
         </table>
@@ -110,7 +110,7 @@
     <p class="intro" id="settings-intro"></p>
     <ul class="prices" id="prices" aria-label="Coffee prices"></ul>
 
-    <form class="new-coffee" id="new-coffee" novalidate>
+    <form class="add-row" id="new-coffee" novalidate>
       <h2>Add a coffee</h2>
       <div class="field">
         <label for="new-name">Coffee</label>
@@ -129,6 +129,29 @@
       </div>
       <button type="submit">Add coffee</button>
     </form>
+
+    <h2 class="title">Spent money</h2>
+    <p class="intro">Rent, repairs, equipment: it comes off your profit on the day you paid. Leave out anything already in a coffee's cost per cup, or it counts twice.</p>
+    <form class="add-row spend" id="spend" novalidate>
+      <div class="field">
+        <label for="spent-amount">Amount</label>
+        <input id="spent-amount" inputmode="decimal" autocomplete="off" aria-describedby="spent-amount-error">
+        <p class="error" id="spent-amount-error"></p>
+      </div>
+      <div class="field">
+        <label for="spent-date">Day</label>
+        <input type="date" id="spent-date" aria-describedby="spent-date-error">
+        <p class="error" id="spent-date-error"></p>
+      </div>
+      <div class="field">
+        <label for="spent-note">What for (optional)</label>
+        <input id="spent-note" maxlength="60" autocomplete="off">
+      </div>
+      <button type="submit">Add</button>
+    </form>
+    <div class="entries spent" id="spent-section" hidden>
+      <ul id="spent-list" aria-label="Spent money"></ul>
+    </div>
   </section>
 </main>
 

@@ -169,7 +169,7 @@ tfoot th, tfoot td, tbody td:last-child { font-weight: 700; }
 /* Settings */
 
 .settings { max-width: 60rem; margin-top: 4rem; }
-.settings h1 { font-size: clamp(2.75rem, 7cqi, 4.5rem); }
+.settings h1, .settings .title { font-size: clamp(2.75rem, 7cqi, 4.5rem); }
 .intro { max-width: 52ch; margin-top: 1rem; font-size: 1.125rem; }
 .settings .field input { height: 2.9rem; font-size: 1.05rem; }
 .settings .error { color: #7c1420; font-weight: 500; }
@@ -192,16 +192,22 @@ tfoot th, tfoot td, tbody td:last-child { font-weight: 700; }
 }
 .prices button:hover { background: var(--ube-deep); }
 
-.new-coffee {
+.add-row {
   display: grid; grid-template-columns: minmax(0, 1fr) 8.5rem 8.5rem auto;
   align-items: start; gap: 1rem; margin-top: 1.5rem; padding-top: 2rem; border-top: 3px solid var(--espresso);
 }
-.new-coffee h2 { grid-column: 1 / -1; font-size: 1.5rem; }
-.new-coffee button {
+.add-row h2 { grid-column: 1 / -1; font-size: 1.5rem; }
+.add-row button {
   height: 2.9rem; margin-top: 1.85rem; padding: 0 1.5rem; border: 0; border-radius: 99px;
   background: var(--espresso); color: var(--milk); font-weight: 600;
 }
-.new-coffee button:hover { background: #5c3428; }
+.add-row button:hover { background: #5c3428; }
+
+.settings .title { margin-top: 5rem; }
+.add-row.spend { grid-template-columns: 8.5rem 11rem minmax(0, 1fr) auto; margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--rule); }
+.spent { margin-top: 1.5rem; }
+.spent small { display: block; font-size: .925rem; }
+.spent .amount { flex: none; margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 .toast {
   position: fixed; right: 1.5rem; bottom: 1.5rem; max-width: calc(100vw - 3rem);
@@ -237,9 +243,12 @@ tfoot th, tfoot td, tbody td:last-child { font-weight: 700; }
   .prices button { grid-area: 1 / 2; justify-self: end; }
   .prices .makes { grid-column: 1 / -1; min-height: 0; }
   .prices li:has(.error:not(:empty)) :is(.name, .makes, button) { margin-top: 0; }
-  .new-coffee { grid-template-columns: 1fr 1fr; }
-  .new-coffee .field:first-of-type { grid-column: 1 / -1; }
-  .new-coffee button { grid-column: 1 / -1; margin-top: 0; }
+  .add-row { grid-template-columns: 1fr 1fr; }
+  .add-row .field:first-of-type { grid-column: 1 / -1; }
+  .add-row button { grid-column: 1 / -1; margin-top: 0; }
+  .add-row.spend { grid-template-columns: 1fr 1fr; }
+  .spend .field:first-of-type { grid-column: auto; }
+  .spend .field:last-of-type { grid-column: 1 / -1; }
 }
 
 @container (max-width: 34rem) {
@@ -254,6 +263,7 @@ tfoot th, tfoot td, tbody td:last-child { font-weight: 700; }
   thead, tbody, tfoot { display: block; }
   tr { display: grid; grid-template-columns: 2.5rem 1.15fr 1fr 1fr; column-gap: .4rem; padding: .7rem 0; }
   th, td { padding: 0; }
+  .by-day tr { grid-template-columns: 2rem repeat(4, 1fr); }
   tr th:first-child { grid-column: 1 / -1; font-size: 1rem; }
   thead th:first-child { display: none; }
   thead tr { padding-top: 0; }

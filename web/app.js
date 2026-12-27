@@ -126,7 +126,7 @@ function drawReport(view, pour) {
   const { today, totals, rows, entries } = page;
   const day = view.all ? null : (view.date ?? today);
   const isToday = day === today;
-  const money = moneyFormat([totals.revenue, totals.cost, ...rows.flatMap((r) => [r.revenue, r.cost])]);
+  const money = moneyFormat([totals, ...rows].flatMap((t) => [t.revenue, t.cost, t.spent]));
 
   $("date").value = day ?? "";
   $("next").disabled = !day || day >= today;
@@ -145,17 +145,23 @@ function drawReport(view, pour) {
 }
 
 function describe(view, when, totals, rows, money) {
-  if (rows.length === 0) {
+  const { made, revenue, cost, spent, cups } = totals;
+  if (cups === 0 && spent > 0) {
+    const soFar = view.all || when === "Today";
+    return { headline: `${when} you spent ${money(spent)}`, summary: soFar ? "You haven't sold anything yet." : "You sold nothing." };
+  }
+  if (cups === 0) {
     const headline = view.all ? "No sales yet" : when === "Today" ? "Nothing sold yet today" : `${when} you sold nothing`;
     return { headline, summary: page.coffees.length === 0 ? "Set up your coffees in Settings to start." : "Add a sale and the cup fills up." };
   }
-  const { profit, revenue, cost, cups } = totals;
-  const result = profit > 0 ? `made ${money(profit)}` : profit < 0 ? `lost ${money(-profit)}` : "broke even";
-  const over = view.all ? (rows.length === 1 ? " on 1 day" : ` over ${groupDigits(rows.length)} days`) : "";
+  const result = made > 0 ? `made ${money(made)}` : made < 0 ? `lost ${money(-made)}` : "broke even";
+  const days = rows.filter((r) => r.cups > 0).length;
+  const over = view.all ? (days === 1 ? " on 1 day" : ` over ${groupDigits(days)} days`) : "";
+  const also = spent > 0 ? `\nYou also spent ${money(spent)}.` : "";
   const they = cups === 1 ? "It" : "They";
   return {
     headline: `${when} you ${result}`,
-    summary: `You sold ${cupCount(cups)}${over} for ${money(revenue)}.\n${they} cost you ${money(cost)}.`,
+    summary: `You sold ${cupCount(cups)}${over} for ${money(revenue)}.\n${they} cost you ${money(cost)}.${also}`,
   };
 }
 
@@ -199,9 +205,10 @@ function smallCup(totals) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 34 26");
   svg.setAttribute("aria-hidden", "true");
-  svg.innerHTML = `
+  const coffee = `
     <clipPath id="small-cup"><path d="M11 3h18v11a4 4 0 0 1-4 4H15a4 4 0 0 1-4-4z"/></clipPath>
-    <g clip-path="url(#small-cup)"><path d="M11 3h18v15H11z" fill="#f0994a"/><path d="M11 ${18 - share * 15}h18V18H11z" fill="#4a2418"/></g>
+    <g clip-path="url(#small-cup)"><path d="M11 3h18v15H11z" fill="#f0994a"/><path d="M11 ${18 - share * 15}h18V18H11z" fill="#4a2418"/></g>`;
+  svg.innerHTML = `${totals.cups > 0 ? coffee : ""}
     <path d="M10 6H7a3 3 0 0 0-3 3v2a3 3 0 0 0 3 3h3M6 23.5h26M10 2h20v12a5 5 0 0 1-5 5H15a5 5 0 0 1-5-5z" fill="none" stroke="#3a1a12" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>`;
   return svg;
 }
@@ -213,13 +220,20 @@ function element(tag, text, attributes = {}) {
   return node;
 }
 
-function numberCells(totals, money) {
-  return [groupDigits(totals.cups), money(totals.revenue), money(totals.cost), money(totals.profit)].map((text) => element("td", text));
+// What was spent belongs to a day, not to a coffee, so only days show it.
+function numberCells(view, totals, money) {
+  const { cups, revenue, cost, profit, spent, made } = totals;
+  const amounts = view.all ? [revenue, cost, spent, made] : [revenue, cost, profit];
+  return [groupDigits(cups), ...amounts.map(money)].map((text) => element("td", text));
 }
 
 function drawTable(view, today, totals, rows, money) {
   $("breakdown").hidden = rows.length === 0;
-  $("first-column").textContent = view.all ? "Day" : "Coffee";
+  $("table").className = view.all ? "by-day" : "";
+  const columns = view.all ? ["Day", "Cups", "Sales", "Cost", "Spent", "Made"] : ["Coffee", "Cups", "Sales", "Cost", "Profit"];
+  const top = element("tr");
+  top.append(...columns.map((name) => element("th", name, { scope: "col" })));
+  $("columns").replaceChildren(top);
 
   $("rows").replaceChildren(...rows.map((row) => {
     const name = view.all
@@ -230,12 +244,12 @@ function drawTable(view, today, totals, rows, money) {
     const head = element("th", undefined, { scope: "row" });
     head.append(named);
     const tr = element("tr");
-    tr.append(head, ...numberCells(row, money));
+    tr.append(head, ...numberCells(view, row, money));
     return tr;
   }));
 
   const total = element("tr");
-  total.append(element("th", "Total", { scope: "row" }), ...numberCells(totals, money));
+  total.append(element("th", "Total", { scope: "row" }), ...numberCells(view, totals, money));
   $("total").replaceChildren(total);
 }
 
@@ -379,6 +393,7 @@ function drawSettings() {
     : "New sales use the cost and price set here. Changes save by themselves, and sales you already saved keep their old prices.";
   $("prices").hidden = page.coffees.length === 0;
   $("prices").replaceChildren(...page.coffees.map(priceRow));
+  drawSpent();
 }
 
 function priceRow(coffee, index) {
@@ -505,6 +520,84 @@ $("new-coffee").addEventListener("submit", async (event) => {
   showToast(`Added ${coffee.name}.`);
   await load();
 });
+
+/* Settings: money spent */
+
+function drawSpent() {
+  $("spent-date").max = page.today;
+  if (!$("spent-date").value) $("spent-date").value = page.today;
+
+  const newest = [...page.expenses].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  const money = moneyFormat(newest.map((e) => e.amount));
+  $("spent-section").hidden = newest.length === 0;
+  $("spent-list").replaceChildren(...newest.map((expense) => {
+    const name = expense.note || "Spent money";
+    const day = sayDay(expense.date, page.today, "short");
+    const amount = money(expense.amount);
+    const what = element("span", name);
+    what.append(element("small", day));
+    const remove = element("button", "Remove", { type: "button", "aria-label": `Remove ${name}, ${amount}, ${day}` });
+    remove.addEventListener("click", () => removeExpense(expense));
+    const item = element("li");
+    item.append(what, element("span", amount, { class: "amount" }), remove);
+    return item;
+  }));
+}
+
+$("spend").addEventListener("input", ({ target }) => {
+  if (target !== $("spent-note")) clearError(target);
+});
+$("spend").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (saving || !page) return;
+  const amount = parseMoney($("spent-amount").value);
+  const date = $("spent-date").value;
+  if (!date) setError($("spent-date"), "Choose a day.");
+  else if (date > page.today) setError($("spent-date"), "That day hasn't happened yet.");
+  if (!amount) setError($("spent-amount"), "Enter an amount, like 12.50.");
+  const wrong = event.target.querySelector("[aria-invalid]");
+  if (wrong) {
+    wrong.focus();
+    return;
+  }
+  saving = true;
+  try {
+    const saved = await postExpense({ date, amount, note: $("spent-note").value });
+    event.target.reset();
+    $("spent-amount").focus();
+    showToast(`Saved ${sayExpense(saved)}.`, () => removeExpense(saved, false));
+  } catch (error) {
+    showToast(error.message);
+    return;
+  } finally {
+    saving = false;
+  }
+  await load();
+});
+
+function sayExpense({ amount, note }) {
+  return `${moneyFormat([amount])(amount)} spent${note ? ` on ${note}` : ""}`;
+}
+
+function postExpense({ date, amount, note }) {
+  return api("/api/expenses", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ date, amount, note }),
+  });
+}
+
+async function removeExpense(expense, offerUndo = true) {
+  const removed = await tryTo(() => api(`/api/expenses/${expense.id}`, { method: "DELETE" }));
+  if (removed) {
+    const undo = async () => {
+      if (await tryTo(() => postExpense(expense))) showToast(`Put back ${sayExpense(expense)}.`);
+      await load();
+    };
+    showToast(`Removed ${sayExpense(expense)}.`, offerUndo ? undo : null);
+  }
+  await load();
+}
 
 let toastTimer;
 function showToast(message, undo) {
